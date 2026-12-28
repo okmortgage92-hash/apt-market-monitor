@@ -8,7 +8,8 @@
 
 const BASE = "https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do";
 const STATBL = {
-  index: "A_2024_00178", // (월) 지역별 매매지수_아파트
+  index: "A_2024_00178", // (월) 지역별 매매지수_아파트 (실거래 기반, 시·도까지)
+  price: "A_2024_00045", // (월) 매매가격지수_아파트 (시·군·구까지)
   trade: "A_2024_00554", // (월) 행정구역별 아파트매매거래현황
 };
 const SIDO_ORDER = [
@@ -31,15 +32,17 @@ function parseRows(xml) {
     const body = b.split("</row>")[0];
     const get = (t) => {
       const m = body.match(new RegExp(`<${t}>([^<]*)</${t}>`));
-      return m ? m[1].trim() : "";
+      return m ? m[1].replace(/&gt;/g, ">").trim() : "";
     };
     rows.push({
       CLS_NM: get("CLS_NM"),
       CLS_FULLNM: get("CLS_FULLNM"),
+      ITM_NM: get("ITM_NM"),
       DTA_VAL: get("DTA_VAL"),
     });
   }
-  return rows;
+  // 거래현황에는 '동(호)수'와 '면적'이 함께 옵니다. 거래 건수만 씁니다.
+  return rows.filter((r) => r.ITM_NM !== "면적");
 }
 
 const ymOf = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -56,16 +59,39 @@ async function findLatestMonth(key) {
   return null;
 }
 
-// 시도 단위만 추출 ('>'가 없는 행 = 시도 자체. 전국·수도권 등 묶음은 SIDO_ORDER로 거름)
-function sidoMap(rows) {
+// 지역 이름을 [시도, 시군구]로 나눕니다. 시도 자체면 시군구는 "". 쓰지 않는 묶음이면 null.
+//   "서울>강북지역>도심권>종로구" → [서울, 종로구],  "경기>성남시>분당구" → [경기, 성남시 분당구]
+// 광주·전남은 통계에서 '전남광주'로 합쳐져 있어 다시 나눕니다.
+const GWANGJU = ["동구", "서구", "남구", "북구", "광산구"];
+function place(full) {
+  let seg = full.split(">").map((s) => s.trim());
+  if (seg.some((s) => s.startsWith("(구)"))) return null; // 없어진 행정구역
+  if (seg[0] === "전남광주") {
+    if (!seg[1]) return null;
+    seg = seg[1] === "전남" || seg[1] === "광주" ? seg.slice(1) : [GWANGJU.includes(seg[1]) ? "광주" : "전남", ...seg.slice(1)];
+  }
+  if (!SIDO_ORDER.includes(seg[0])) return null;
+  if (seg.length > 1 && /(권|지역)$/.test(seg[seg.length - 1])) return null;
+  return [seg[0], seg.slice(1).filter((s) => !/(권|지역)$/.test(s)).join(" ")];
+}
+// { 서울: { "": 시도값, 종로구: 값, … }, … }
+function placeMap(rows) {
   const m = {};
   for (const r of rows) {
-    if (r.CLS_FULLNM.includes(">")) continue;
-    if (!SIDO_ORDER.includes(r.CLS_NM)) continue;
-    m[r.CLS_NM] = round2(r.DTA_VAL);
+    const p = place(r.CLS_FULLNM), v = round2(r.DTA_VAL);
+    if (p && Number.isFinite(v)) (m[p[0]] ??= {})[p[1]] = v;
   }
   return m;
 }
+// 거래 건수: 시도 합계 행이 없으면(광주·전남) 시군구를 더합니다. 시 아래 구는 시에 이미 들어 있어 뺍니다.
+function tradeMap(rows) {
+  const m = placeMap(rows);
+  for (const v of Object.values(m)) {
+    if (v[""] == null) v[""] = Object.keys(v).filter((k) => k && !k.includes(" ")).reduce((s, k) => s + v[k], 0);
+  }
+  return m;
+}
+const change = (a, b, digits) => (a == null || !b ? null : +(((a - b) / b) * 100).toFixed(digits));
 function national(rows) {
   const r = rows.find((x) => x.CLS_NM === "전국" && !x.CLS_FULLNM.includes(">"));
   return r ? round2(r.DTA_VAL) : null;
@@ -97,6 +123,9 @@ export default async function handler(req, res) {
       ])
     );
 
+    // 시·군·구 지수는 최신월과 전월만. 실패해도 나머지 화면은 보여줍니다.
+    const [priceNow, pricePrev] = (await Promise.all([latest, months[months.length - 2]].map((ym) => fetchMonth(STATBL.price, ym, key).catch(() => [])))).map(placeMap);
+
     // 차트용 전국 시계열
     const series = months.map((ym, i) => ({
       ym: ymLabel(ym),
@@ -107,21 +136,29 @@ export default async function handler(req, res) {
 
     // 시도별 현황 + 전월비 (결정적 계산)
     const prev = months[months.length - 2];
-    const idxNow = sidoMap(idxByMonth[latest]);
-    const idxPrev = sidoMap(idxByMonth[prev] || []);
-    const trNow = sidoMap(trByMonth[latest]);
-    const trPrev = sidoMap(trByMonth[prev] || []);
+    const idxNow = placeMap(idxByMonth[latest]);
+    const idxPrev = placeMap(idxByMonth[prev] || []);
+    const trNow = tradeMap(trByMonth[latest]);
+    const trPrev = tradeMap(trByMonth[prev] || []);
 
+    // 자료가 없으면 0이 아니라 null로 둡니다.
     const regions = SIDO_ORDER.map((name) => {
-      const idx = idxNow[name] ?? null, idxP = idxPrev[name] ?? null;
-      const vol = trNow[name] ?? null, volP = trPrev[name] ?? null;
+      const idx = idxNow[name]?.[""] ?? null, vol = trNow[name]?.[""] ?? null;
       return {
         name, idx, vol,
-        chg: idx && idxP ? +(((idx - idxP) / idxP) * 100).toFixed(2) : 0,
-        volChg: vol && volP ? +(((vol - volP) / volP) * 100).toFixed(1) : 0,
+        chg: change(idx, idxPrev[name]?.[""], 2),
+        volChg: change(vol, trPrev[name]?.[""], 1),
       };
     });
 
+    const sigungu = {};
+    for (const name of SIDO_ORDER) {
+      const p = priceNow[name] || {}, t = trNow[name] || {};
+      const keys = [...new Set([...Object.keys(t), ...Object.keys(p)])].filter(Boolean);
+      sigungu[name] = keys
+        .filter((k) => !keys.some((o) => o.startsWith(`${k} `))) // 구로 나뉜 시는 구만 표시
+        .map((k) => ({ name: k, idx: p[k] ?? null, chg: change(p[k], pricePrev[name]?.[k], 2), vol: t[k] ?? null }));
+    }
     res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
     res.status(200).json({
       latestMonth: ymLabel(latest).replace("'", "20"),
@@ -129,6 +166,7 @@ export default async function handler(req, res) {
       nationalVol: national(trByMonth[latest]),
       series,
       regions,
+      sigungu,
     });
   } catch (e) {
     res.status(500).json({ error: String(e) });

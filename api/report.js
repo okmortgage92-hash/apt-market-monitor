@@ -19,16 +19,19 @@ export default async function handler(req, res) {
     // 코드가 계산한 값들을 '사실'로 정리 (AI는 이 값만 사용, 재계산 금지)
     const up = d.regions.filter((r) => r.chg > 0);
     const down = d.regions.filter((r) => r.chg < 0);
-    const topUp = [...d.regions].filter((r) => r.idx != null).sort((a, b) => b.chg - a.chg).slice(0, 3);
-    const topDown = [...d.regions].filter((r) => r.idx != null).sort((a, b) => a.chg - b.chg).slice(0, 3);
+    const topUp = [...d.regions].filter((r) => r.chg != null).sort((a, b) => b.chg - a.chg).slice(0, 3);
+    const topDown = [...d.regions].filter((r) => r.chg != null).sort((a, b) => a.chg - b.chg).slice(0, 3);
     const risk = d.regions.filter((r) => r.chg < -0.2 && r.volChg < -3);
 
     const facts = {
       기준월: d.latestMonth,
       전국_실거래가격지수: d.nationalIndex,
       전국_매매거래호수: d.nationalVol,
+      집계_시도수: d.regions.filter((r) => r.chg != null).length,
       상승지역수: up.length,
       하락지역수: down.length,
+      보합지역수: d.regions.filter((r) => r.chg === 0).length,
+      시계열_기간: `${d.series[0].ym}~${d.series[d.series.length - 1].ym}`,
       상승상위: topUp.map((r) => `${r.name} ${r.chg > 0 ? "+" : ""}${r.chg}%`),
       하락상위: topDown.map((r) => `${r.name} ${r.chg}%`),
       리스크경고지역: risk.map((r) => `${r.name}(지수 ${r.chg}%, 거래 ${r.volChg}%)`),
@@ -39,7 +42,8 @@ export default async function handler(req, res) {
 아래는 코드가 이미 정확히 계산한 한국부동산원 아파트 시장 지표입니다. 이 수치를 그대로 인용해 보고서를 작성하세요.
 
 [규칙]
-- 주어진 숫자만 사용하고, 새로운 수치를 계산하거나 지어내지 마세요.
+- 주어진 숫자만 사용하고, 새로운 수치를 계산하거나 지어내지 마세요. 지역 수를 더해서 전체 시도 수로 쓰지 말고 '집계_시도수'를 쓰세요.
+- 시계열은 '시계열_기간'의 자료뿐입니다. '연중 최고', '역대' 같은 표현 대신 '해당 기간 중'이라고 쓰세요.
 - 담보가치·환금성 관점의 시사점을 포함하되, 개별 여신 승인 판단은 하지 마세요.
 - 과장·투자권유 표현 금지. 사실 기반의 절제된 톤.
 
