@@ -54,14 +54,14 @@ export default function App() {
   }, []);
 
   const { loading, error, d } = state;
-  const tabs = ["개요", "지역 분석", "리스크 모니터", "AI 리포트", "정책 동향"];
+  const tabs = ["개요", "지역 분석", "리스크 모니터", "정책 동향", "AI 리포트"];
 
   return (
     <div style={{ fontFamily: font, background: C.paper, color: C.ink, minHeight: "100vh", padding: 20 }}>
       <div style={{ maxWidth: 1080, margin: "0 auto" }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-end", flexWrap:"wrap", gap:12, marginBottom:14 }}>
           <div>
-            <h1 style={{ fontSize:25, fontWeight:800, margin:0, letterSpacing:"-0.02em" }}>OK모기지사업본부 주택시장 거래지표 분석</h1>
+            <h1 style={{ fontSize:25, fontWeight:800, margin:0, letterSpacing:"-0.02em" }}>OK모기지사업본부 부동산 시장·정책 모니터링</h1>
           </div>
           <div style={{ textAlign:"right", fontSize:12, color:C.sub, lineHeight:1.7 }}>
             <div><b style={{ color:C.ink }}>한국부동산원</b> R-ONE 실시간 연동</div>
