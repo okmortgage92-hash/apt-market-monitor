@@ -7,9 +7,9 @@ import {
 /*
  * 아파트 시장 모니터링 대시보드
  * 데이터: 한국부동산원 R-ONE Open API (심부름꾼 /api/reb 경유)
- *   - (월) 지역별 매매지수_아파트  A_2024_00178
+ *   - (월) 지역별 매매지수_아파트(실거래 기반)  A_2024_00178
  *   - (월) 행정구역별 아파트매매거래현황  A_2024_00554
- * 시군구 분기 드릴다운은 아직 샘플(목업) — 추후 A_2024_00018 연동 예정.
+ *   - (월) 매매가격지수_아파트(시군구)  A_2024_00045
  */
 
 const C = {
@@ -19,14 +19,6 @@ const C = {
   warnBg:"#FCEDEE", warnFg:"#A21B2B", cautBg:"#FFF6E6", cautFg:"#9A6B00", okBg:"#EAF4EC", okFg:"#2E7D43",
 };
 const font = `-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", system-ui, sans-serif`;
-
-// 시군구 분기 지수 — 아직 샘플 (지역 분석 탭 드릴다운용)
-const SIGUNGU = {
-  서울:[["강남",192.3,1.10,520],["서초",188.7,0.80,410],["송파",181.2,0.60,480],["용산",184.5,0.95,210],["마포",172.4,0.30,360],["노원",158.9,-0.40,290]],
-  경기:[["과천",171.2,0.85,90],["성남",165.1,0.70,610],["용인",146.9,0.40,580],["수원",148.3,0.20,720],["고양",141.7,-0.10,540]],
-  인천:[["연수",139.8,0.45,420],["서구",132.1,0.10,510],["남동",128.4,-0.20,380]],
-  부산:[["해운대",132.6,0.20,310],["수영",128.9,0.05,180],["부산진",118.2,-0.35,290]],
-};
 
 const won = (n) => (n == null ? "—" : n.toLocaleString("ko-KR"));
 const pct = (n) => `${n > 0 ? "+" : ""}${n.toFixed(2)}%`;
@@ -54,7 +46,8 @@ export default function App() {
   }, []);
 
   const { loading, error, d } = state;
-  const tabs = ["개요", "지역 분석", "리스크 모니터", "정책 동향", "AI 리포트"];
+  const tabs = ["개요", "지역 분석", "리스크 모니터", "정책 동향", "업권 주담대", "AI 리포트"];
+  const own = tab==="정책 동향" || tab==="업권 주담대"; // 부동산원 자료를 쓰지 않는 탭
 
   return (
     <div style={{ fontFamily: font, background: C.paper, color: C.ink, minHeight: "100vh", padding: 20 }}>
@@ -78,10 +71,11 @@ export default function App() {
         </div>
 
         {tab==="정책 동향" && <Policy />}
-        {tab!=="정책 동향" && loading && <Splash text="부동산원에서 최신 자료를 불러오는 중…" />}
-        {tab!=="정책 동향" && error && <ErrorBox msg={error} />}
+        {tab==="업권 주담대" && <Mortgage />}
+        {!own && loading && <Splash text="부동산원에서 최신 자료를 불러오는 중…" />}
+        {!own && error && <ErrorBox msg={error} />}
 
-        {tab!=="정책 동향" && d && (
+        {!own && d && (
           <>
             {tab==="개요" && <Overview d={d} />}
             {tab==="지역 분석" && <Regional d={d} />}
@@ -90,7 +84,7 @@ export default function App() {
 
             <div style={{ fontSize:11, color:C.faint, marginTop:14, lineHeight:1.6 }}>
               집계기준: 한국부동산원 부동산거래현황(기집계) — 국토부 실거래가 공개시스템과 집계기준 상이.
-              상승=빨강 / 하락=파랑. 최신월은 신고지연으로 잠정치. 시군구 분기 데이터는 일부 샘플.
+              상승=빨강 / 하락=파랑. 최신월은 신고지연으로 잠정치.
             </div>
           </>
         )}
@@ -102,12 +96,12 @@ export default function App() {
 function Overview({ d }) {
   const upCount = d.regions.filter((r) => r.chg > 0).length;
   const downCount = d.regions.filter((r) => r.chg < 0).length;
-  const top = [...d.regions].filter(r=>r.idx!=null).sort((a, b) => b.chg - a.chg)[0];
+  const top = [...d.regions].filter(r=>r.chg!=null).sort((a, b) => b.chg - a.chg)[0];
 
   return (
     <>
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:12, marginBottom:14 }}>
-        <Kpi label="전국 아파트 실거래가격지수" value={d.nationalIndex?.toFixed(1) ?? "—"} sub="2017.11 = 100" note="최신 공표"/>
+        <Kpi label="전국 아파트 실거래가격지수" value={d.nationalIndex?.toFixed(1) ?? "—"} sub="2026.06 = 100" note="최신 공표"/>
         <Kpi label="아파트 매매거래 (전국·월)" value={won(d.nationalVol)} sub="단위: 호" note="최신 공표"/>
         <Kpi label="상승 / 하락 지역" value={`${upCount} / ${downCount}`} sub="17개 시·도 중" chip={upCount>downCount?"상승우세":downCount>upCount?"하락우세":"혼조"} chipColor={C.flat} note="지수 전월비"/>
         <Kpi label="최고 상승 지역" value={top?.name ?? "—"} sub={top?pct(top.chg):""} chip="상승률 1위" chipColor={C.up} note="지수 전월비"/>
@@ -138,14 +132,14 @@ function Overview({ d }) {
 function Regional({ d }) {
   const [sido, setSido] = useState("서울");
   const [metric, setMetric] = useState("vol");
-  const valid = d.regions.filter((r) => (metric==="vol" ? r.vol!=null : r.idx!=null));
+  const valid = d.regions.filter((r) => (metric==="vol" ? r.vol!=null : r.chg!=null));
   const sorted = useMemo(() => [...valid].sort((a,b)=> metric==="vol" ? b.vol-a.vol : b.chg-a.chg), [metric, d]);
   const maxVol = Math.max(...valid.map((r)=>r.vol||0), 1);
   const maxAbs = Math.max(...valid.map((r)=>Math.abs(r.chg)||0), 0.1);
-  const gu = SIGUNGU[sido];
+  const gu = (d.sigungu?.[sido] || []).filter((g) => (metric==="vol" ? g.vol : g.chg) != null);
 
   return (
-    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:14 }}>
+    <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,340px),1fr))", gap:14 }}>
       <Card>
         <CardHead title="시·도별 현황 (월)" right={
           <div style={{ display:"flex", gap:6 }}>
@@ -157,7 +151,7 @@ function Regional({ d }) {
             const isVol = metric==="vol";
             const w = isVol ? (r.vol/maxVol)*100 : (Math.abs(r.chg)/maxAbs)*100;
             const col = isVol ? C.brand : colorFor(r.chg);
-            const has = !!SIGUNGU[r.name];
+            const has = !!d.sigungu?.[r.name]?.length;
             return (
               <div key={r.name} onClick={()=>has&&setSido(r.name)} style={{ display:"grid", gridTemplateColumns:"58px 1fr 64px", alignItems:"center", gap:8, padding:"5px 0", cursor:has?"pointer":"default" }}>
                 <span style={{ fontSize:12.5, fontWeight:sido===r.name?800:600, color:sido===r.name?C.brand:C.ink }}>{r.name}{has&&<span style={{ fontSize:9, color:C.faint }}> ▸</span>}</span>
@@ -172,24 +166,27 @@ function Regional({ d }) {
       </Card>
 
       <Card>
-        <CardHead title={`${sido} 시·군·구 (분기)`} right={<span style={{ fontSize:11, color:C.faint }}>샘플 데이터</span>}/>
-        {gu ? (
+        <CardHead title={`${sido} 시·군·구 (월)`} right={<span style={{ fontSize:11, color:C.faint }}>{d.latestMonth} · {gu.length}곳</span>}/>
+        {gu.length ? (
           <div style={{ marginTop:8 }}>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 70px 70px 64px", gap:8, fontSize:10.5, color:C.faint, fontWeight:600, padding:"0 0 6px", borderBottom:`1px solid ${C.line}` }}>
-              <span>지역</span><span style={{textAlign:"right"}}>지수</span><span style={{textAlign:"right"}}>분기변동</span><span style={{textAlign:"right"}}>거래호수</span>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 54px 66px 62px", gap:8, fontSize:10.5, color:C.faint, fontWeight:600, padding:"0 14px 6px 0", borderBottom:`1px solid ${C.line}` }}>
+              <span>지역</span><span style={{textAlign:"right"}}>지수</span><span style={{textAlign:"right"}}>전월비</span><span style={{textAlign:"right"}}>거래호수</span>
             </div>
-            {gu.slice().sort((a,b)=>b[1]-a[1]).map(([n,idx,chg,vol]) => (
-              <div key={n} style={{ display:"grid", gridTemplateColumns:"1fr 70px 70px 64px", gap:8, fontSize:12.5, padding:"7px 0", borderBottom:"1px solid #F2F4F7", fontVariantNumeric:"tabular-nums" }}>
-                <span style={{fontWeight:600}}>{n}</span>
-                <span style={{textAlign:"right"}}>{idx.toFixed(1)}</span>
-                <span style={{textAlign:"right", color:colorFor(chg), fontWeight:600}}>{pct(chg)}</span>
-                <span style={{textAlign:"right", color:C.sub}}>{won(vol)}</span>
-              </div>
-            ))}
+            <div style={{ maxHeight:290, overflowY:"auto", paddingRight:4 }}>
+              {gu.sort((a,b)=> metric==="vol" ? b.vol-a.vol : b.chg-a.chg).map((g) => (
+                <div key={g.name} style={{ display:"grid", gridTemplateColumns:"1fr 54px 66px 62px", gap:8, fontSize:12.5, padding:"7px 0", borderBottom:"1px solid #F2F4F7", fontVariantNumeric:"tabular-nums" }}>
+                  <span style={{fontWeight:600}}>{g.name}</span>
+                  <span style={{textAlign:"right"}}>{g.idx==null ? "—" : g.idx.toFixed(1)}</span>
+                  <span style={{textAlign:"right", color:g.chg==null ? C.faint : colorFor(g.chg), fontWeight:600}}>{g.chg==null ? "—" : pct(g.chg)}</span>
+                  <span style={{textAlign:"right", color:C.sub}}>{won(g.vol)}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize:11, color:C.faint, marginTop:8, lineHeight:1.6 }}>지수는 매매가격지수(2026.06 = 100)로, 왼쪽 시·도의 실거래 기반 지수와 산정 방식이 다릅니다. —는 지수를 공표하지 않는 곳입니다.</div>
           </div>
         ) : (
           <div style={{ marginTop:30, textAlign:"center", fontSize:12.5, color:C.faint }}>
-            {sido}는 시·군·구 샘플이 아직 없어요.<br/><span style={{ fontSize:11 }}>좌측에서 ▸ 표시된 시·도를 선택하세요.</span>
+            {sido}의 시·군·구 자료가 없어요.<br/><span style={{ fontSize:11 }}>좌측에서 ▸ 표시된 시·도를 선택하세요.</span>
           </div>
         )}
       </Card>
@@ -198,7 +195,7 @@ function Regional({ d }) {
 }
 
 function RiskMonitor({ d }) {
-  const scored = d.regions.filter(r=>r.idx!=null).map((r) => ({ ...r, risk: riskOf(r) }));
+  const scored = d.regions.filter(r=>r.chg!=null && r.volChg!=null).map((r) => ({ ...r, risk: riskOf(r) }));
   const order = { 경고:0, 주의:1, 안정:2 };
   scored.sort((a,b)=>order[a.risk.tier]-order[b.risk.tier]);
   const counts = scored.reduce((m,d)=>{ m[d.risk.tier]=(m[d.risk.tier]||0)+1; return m; }, {});
@@ -245,7 +242,7 @@ function Report({ d }) {
     fetch("/api/report", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(d),
+      body: JSON.stringify({ ...d, sigungu: undefined }), // 시·군·구는 리포트에 쓰지 않음
     })
       .then((r) => r.json())
       .then((res) => {
@@ -412,8 +409,110 @@ function PolicyItem({ it }) {
   );
 }
 
-const btnPrimary = (loading) => ({
-  fontSize:12.5, fontWeight:700, padding:"8px 16px", borderRadius:9, cursor: loading ? "default" : "pointer",
+// ── 업권 주담대 ── 한국은행 ECOS(/api/mortgage)
+const useJson = (url) => {
+  const [state, setState] = useState({ data: null, error: null });
+  useEffect(() => {
+    fetch(url)
+      .then((r) => r.json())
+      .then((j) => setState(j.error ? { data: null, error: j.error } : { data: j, error: null }))
+      .catch((e) => setState({ data: null, error: String(e) }));
+  }, [url]);
+  return state;
+};
+const ymText = (ym) => `${ym.slice(0, 4)}년 ${+ym.slice(4)}월`;
+const ymTick = (ym) => `'${ym.slice(2, 4)}.${ym.slice(4)}`;
+const joText = (v) => (v == null ? "—" : `${v.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}조원`);
+const diffText = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${joText(v)}`);
+const pctText = (v) => (v == null ? "—" : pct(v));
+
+const NONBANK = "비은행(저축은행·신협·상호금융·새마을금고 등)";
+
+function Mortgage() {
+  const m = useJson("/api/mortgage");
+  const n = m.data?.nonbank, b = m.data?.bank;
+  const regions = m.data ? m.data.region.regions.filter((r) => r.value != null).sort((x, y) => y.value - x.value) : [];
+  const max = Math.max(...regions.map((r) => r.value), 1);
+
+  return (
+    <>
+      {m.error && <Notice text="비은행 주담대 자료를 불러오지 못했어요. Vercel 환경변수 ECOS_KEY(한국은행)가 설정됐는지 확인해 주세요." detail={m.error}/>}
+      {!m.data && !m.error && <Splash text="한국은행에서 주택관련대출을 불러오는 중…"/>}
+      {m.data && (
+        <>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))", gap:12, marginBottom:14 }}>
+            <Kpi label={`${NONBANK} 주택관련대출 잔액`} value={joText(n.value)} sub={`전월보다 ${diffText(n.monthDiff)}`} note={ymText(n.latest)}/>
+            <Kpi label={`${NONBANK} 1년 증가율`} value={pctText(n.yearPct)} sub={`1년간 ${diffText(n.yearDiff)}`} note={ymText(n.latest)}/>
+            <Kpi label="은행 1년 증가율 (비교)" value={pctText(b.yearPct)} sub={`잔액 ${joText(b.value)}`} note={ymText(b.latest)}/>
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,400px),1fr))", gap:14, marginBottom:14 }}>
+            <Card>
+              <CardHead title={`${NONBANK} 주택관련대출 추이`} right={<Unit text="조원, 월말"/>}/>
+              <Trend data={n.series} name="비은행 잔액"/>
+              <Numbers rows={n.series.map((x) => [ymText(x.ym), joText(x.value)])} head={["시점", "잔액"]}/>
+            </Card>
+            <Card>
+              <CardHead title={`지역별 ${NONBANK} 주택관련대출`} right={<Unit text={`${ymText(m.data.region.latest)} · 1년 증가율`}/>}/>
+              <div style={{ marginTop:8, maxHeight:290, overflowY:"auto", paddingRight:4 }}>
+                {regions.map((r) => (
+                  <div key={r.name} style={{ display:"grid", gridTemplateColumns:"40px 1fr 66px 64px", alignItems:"center", gap:8, padding:"4px 0", fontSize:12.5, fontVariantNumeric:"tabular-nums" }}>
+                    <span style={{ fontWeight:600 }}>{r.name}</span>
+                    <div style={{ background:"#EEF1F5", borderRadius:4, height:14, overflow:"hidden" }}><div style={{ width:`${(r.value / max) * 100}%`, height:"100%", background:C.brand, borderRadius:4 }}/></div>
+                    <span style={{ textAlign:"right" }}>{joText(r.value)}</span>
+                    <span style={{ textAlign:"right", color:C.sub }}>{pctText(r.yearPct)}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </>
+      )}
+
+      <div style={{ fontSize:11.5, color:C.sub, marginTop:14, lineHeight:1.7 }}>
+        가계가 받은 주택관련대출만 집계한 값으로, 기업대출은 들어 있지 않습니다. 한국은행 분류라 전세자금대출 등이 포함될 수 있습니다.
+        비은행은 예금을 받는 기관의 합계이며 캐피탈은 빠져 있습니다. 저축은행 주담대만 따로 나눈 공개 통계는 찾지 못해 넣지 않았습니다.<br/>
+        출처: 한국은행 경제통계시스템(ECOS)
+      </div>
+    </>
+  );
+}
+
+const Unit = ({ text }) => <span style={{ fontSize:11.5, color:C.sub }}>{text}</span>;
+function Notice({ text, detail }) {
+  return (
+    <div style={{ background:C.cautBg, borderRadius:14, padding:"16px 18px", color:C.cautFg, fontSize:13, lineHeight:1.6, marginBottom:14 }}>
+      {text}<br/><span style={{ fontSize:11.5 }}>상세: {detail}</span>
+    </div>
+  );
+}
+function Trend({ data, name }) {
+  return (
+    <div style={{ height:230, marginTop:10 }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={data} margin={{ top:10, right:8, left:-14, bottom:0 }}>
+          <CartesianGrid stroke={C.line} vertical={false}/>
+          <XAxis dataKey="ym" tickFormatter={ymTick} minTickGap={24} tick={{ fontSize:11, fill:C.sub }} axisLine={false} tickLine={false}/>
+          <YAxis tick={{ fontSize:11, fill:C.sub }} axisLine={false} tickLine={false} domain={["auto", "auto"]}/>
+          <Tooltip labelFormatter={ymText} formatter={(v) => [joText(v), name]} contentStyle={{ fontFamily:font, fontSize:12, borderRadius:8, border:`1px solid ${C.line}` }}/>
+          <Line type="linear" dataKey="value" stroke={C.brand} strokeWidth={2} dot={false} activeDot={{ r:4 }}/>
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+function Numbers({ head, rows }) {
+  return (
+    <details style={{ marginTop:8, fontSize:12.5 }}>
+      <summary style={{ cursor:"pointer", color:C.sub }}>표로 보기</summary>
+      <table style={{ width:"100%", borderCollapse:"collapse", marginTop:6, fontVariantNumeric:"tabular-nums" }}>
+        <thead><tr>{head.map((h, i) => <th key={h} style={{ textAlign:i ? "right" : "left", padding:"5px 0", color:C.sub, fontWeight:600, borderBottom:`1px solid ${C.line}` }}>{h}</th>)}</tr></thead>
+        <tbody>{[...rows].reverse().map((r) => <tr key={r[0]}>{r.map((v, i) => <td key={i} style={{ textAlign:i ? "right" : "left", padding:"5px 0", borderBottom:"1px solid #F2F4F7" }}>{v}</td>)}</tr>)}</tbody>
+      </table>
+    </details>
+  );
+}
+
+const btnPrimary = (loading) => ({  fontSize:12.5, fontWeight:700, padding:"8px 16px", borderRadius:9, cursor: loading ? "default" : "pointer",
   border:"none", background: loading ? "#9AA9BE" : "#1F3A5F", color:"#fff",
 });
 const btnGhost = {
