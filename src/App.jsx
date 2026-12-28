@@ -54,14 +54,14 @@ export default function App() {
   }, []);
 
   const { loading, error, d } = state;
-  const tabs = ["개요", "지역 분석", "리스크 모니터", "AI 리포트"];
+  const tabs = ["개요", "지역 분석", "리스크 모니터", "AI 리포트", "정책 동향"];
 
   return (
     <div style={{ fontFamily: font, background: C.paper, color: C.ink, minHeight: "100vh", padding: 20 }}>
       <div style={{ maxWidth: 1080, margin: "0 auto" }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-end", flexWrap:"wrap", gap:12, marginBottom:14 }}>
           <div>
-<h1 style={{ fontSize:25, fontWeight:800, margin:0, letterSpacing:"-0.02em" }}>OK모기지사업본부 주택시장 거래지표 분석</h1>
+            <h1 style={{ fontSize:25, fontWeight:800, margin:0, letterSpacing:"-0.02em" }}>OK모기지사업본부 주택시장 거래지표 분석</h1>
           </div>
           <div style={{ textAlign:"right", fontSize:12, color:C.sub, lineHeight:1.7 }}>
             <div><b style={{ color:C.ink }}>한국부동산원</b> R-ONE 실시간 연동</div>
@@ -69,19 +69,20 @@ export default function App() {
           </div>
         </div>
 
-        {loading && <Splash text="부동산원에서 최신 자료를 불러오는 중…" />}
-        {error && <ErrorBox msg={error} />}
+        <div style={{ display:"flex", gap:4, borderBottom:`1px solid ${C.line}`, marginBottom:16, overflowX:"auto" }}>
+          {tabs.map((t) => (
+            <button key={t} onClick={() => setTab(t)} style={{
+              fontSize:13.5, fontWeight:700, padding:"9px 16px", cursor:"pointer", border:"none", background:"none", whiteSpace:"nowrap",
+              color: tab===t ? C.brand : C.faint, borderBottom:`2px solid ${tab===t ? C.brand : "transparent"}` }}>{t}</button>
+          ))}
+        </div>
 
-        {d && (
+        {tab==="정책 동향" && <Policy />}
+        {tab!=="정책 동향" && loading && <Splash text="부동산원에서 최신 자료를 불러오는 중…" />}
+        {tab!=="정책 동향" && error && <ErrorBox msg={error} />}
+
+        {tab!=="정책 동향" && d && (
           <>
-            <div style={{ display:"flex", gap:4, borderBottom:`1px solid ${C.line}`, marginBottom:16 }}>
-              {tabs.map((t) => (
-                <button key={t} onClick={() => setTab(t)} style={{
-                  fontSize:13.5, fontWeight:700, padding:"9px 16px", cursor:"pointer", border:"none", background:"none",
-                  color: tab===t ? C.brand : C.faint, borderBottom:`2px solid ${tab===t ? C.brand : "transparent"}`, marginBottom:-1 }}>{t}</button>
-              ))}
-            </div>
-
             {tab==="개요" && <Overview d={d} />}
             {tab==="지역 분석" && <Regional d={d} />}
             {tab==="리스크 모니터" && <RiskMonitor d={d} />}
@@ -290,7 +291,7 @@ function Report({ d }) {
             <div style={{ borderBottom:`2px solid ${C.brand}`, paddingBottom:12, marginBottom:16 }}>
               <div style={{ fontSize:12, color:C.brand, fontWeight:700, letterSpacing:"0.06em" }}>APARTMENT MARKET REPORT</div>
               <h2 style={{ fontSize:20, fontWeight:800, margin:"4px 0 0" }}>{d.latestMonth} 아파트 시장 분석 보고서</h2>
-              <div style={{ fontSize:11.5, color:C.faint, marginTop:4 }}>출처: 한국부동산원 R-ONE · 작성 보조: Claude</div>
+              <div style={{ fontSize:11.5, color:C.faint, marginTop:4 }}>출처: 한국부동산원 R-ONE · 작성 보조: Gemini</div>
             </div>
             {sections.map((s, i) => (
               <div key={i} style={{ marginBottom:18 }}>
@@ -312,6 +313,99 @@ function Report({ d }) {
         </div>
       )}
     </>
+  );
+}
+
+// ── 정책 동향 ── public/policy.json (GitHub Actions가 매일 아침 갱신)
+const SOURCE_NAME = { fsc:"금융위원회", fss:"금융감독원", molit:"국토교통부" };
+const kst = (iso) => new Date(iso).toLocaleString("ko-KR", { timeZone:"Asia/Seoul", month:"long", day:"numeric", hour:"numeric", minute:"2-digit" });
+
+function Policy() {
+  const [state, setState] = useState({ data: null, error: null });
+  const [source, setSource] = useState("전체");
+  const [level, setLevel] = useState("전체");
+  const [limit, setLimit] = useState(30);
+
+  useEffect(() => {
+    fetch("/policy.json", { cache: "no-store" })
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((data) => setState({ data, error: null }))
+      .catch((e) => setState({ data: null, error: String(e) }));
+  }, []);
+
+  const { data, error } = state;
+  if (error) return (
+    <div style={{ background:C.warnBg, border:"1px solid #F0C9CE", borderRadius:14, padding:"18px 20px", color:C.warnFg, fontSize:13 }}>
+      정책 자료를 불러오지 못했어요. GitHub의 Actions 탭에서 '정책 동향 수집'이 실행됐는지 확인해 주세요.<br/>
+      <span style={{ fontSize:11 }}>상세: {error}</span>
+    </div>
+  );
+  if (!data) return <Splash text="정책 자료를 불러오는 중…" />;
+
+  const has = (it, s) => it.source === s || (it.also || []).some((a) => a.source === s);
+  const list = data.items.filter((it) => (source === "전체" || has(it, source)) && (level === "전체" || it.level === level));
+  const shown = list.slice(0, limit);
+  const days = [...new Set(shown.map((it) => it.date))];
+  const stale = Date.now() - Date.parse(data.updatedAt) > 3 * 86400000;
+  const failed = data.sources.filter((s) => !s.ok);
+
+  return (
+    <>
+      {(stale || failed.length > 0) && (
+        <div style={{ background:C.cautBg, color:C.cautFg, borderRadius:10, padding:"10px 14px", fontSize:12.5, marginBottom:12, lineHeight:1.6 }}>
+          {stale && <div>마지막 수집 후 3일이 지났습니다. 최신 발표가 빠져 있을 수 있습니다.</div>}
+          {failed.map((s) => <div key={s.id}>{s.name} 자료를 수집하지 못했습니다.{s.lastOk ? ` 마지막 성공: ${kst(s.lastOk)}` : ""}</div>)}
+        </div>
+      )}
+      <Card>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:10 }}>
+          <div>
+            <h3 style={{ fontSize:14, fontWeight:700, margin:0 }}>부동산·대출 정책 발표</h3>
+            <div style={{ fontSize:11.5, color:C.sub, marginTop:4 }}>{kst(data.updatedAt)} 수집 · {list.length}건</div>
+          </div>
+          <div style={{ display:"flex", gap:14, flexWrap:"wrap" }}>
+            <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+              {["전체", "fsc", "fss", "molit"].map((s) => <Mini key={s} label={SOURCE_NAME[s] || s} active={source===s} onClick={() => { setSource(s); setLimit(30); }}/>)}
+            </div>
+            <div style={{ display:"flex", gap:6 }}>
+              {["전체", "상", "중"].map((l) => <Mini key={l} label={l==="전체" ? "관련도 전체" : `관련도 ${l}`} active={level===l} onClick={() => { setLevel(l); setLimit(30); }}/>)}
+            </div>
+          </div>
+        </div>
+
+        {days.map((day) => (
+          <div key={day} style={{ marginTop:20 }}>
+            <div style={{ fontSize:12.5, fontWeight:700, color:C.sub, paddingBottom:6, borderBottom:`1px solid ${C.line}`, fontVariantNumeric:"tabular-nums" }}>{day}</div>
+            {shown.filter((it) => it.date === day).map((it) => <PolicyItem key={it.key} it={it}/>)}
+          </div>
+        ))}
+        {!list.length && <div style={{ textAlign:"center", color:C.sub, fontSize:13, padding:"36px 0" }}>조건에 맞는 발표가 없습니다.</div>}
+        {list.length > limit && <div style={{ textAlign:"center", marginTop:16 }}><button onClick={() => setLimit(limit + 30)} style={btnGhost}>이전 발표 더 보기</button></div>}
+      </Card>
+      <div style={{ fontSize:11.5, color:C.sub, marginTop:14, lineHeight:1.6 }}>
+        관련도는 제목과 본문의 키워드로 정한 값입니다(상: 주담대·DSR·가계대출·저축은행·규제지역 등). 본문이 첨부파일에만 있는 자료는 제목과 부제목으로 분류합니다.
+        '예고'는 아직 확정되지 않은 개정안입니다. 요약은 AI가 도울 수 있으므로 인용하기 전에 원문을 확인하세요.
+      </div>
+    </>
+  );
+}
+
+function PolicyItem({ it }) {
+  const high = it.level === "상";
+  const stage = it.ai?.stage || it.stage;
+  return (
+    <div style={{ padding:"12px 0", borderBottom:"1px solid #F2F4F7" }}>
+      <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap", fontSize:11.5, color:C.sub, marginBottom:5 }}>
+        <span style={{ fontWeight:700, padding:"2px 7px", borderRadius:6, background:high?C.warnBg:"#EEF1F5", color:high?C.warnFg:C.sub }}>관련도 {it.level}</span>
+        <span style={{ fontWeight:700, color:stage==="예고"?C.cautFg:C.brand }}>{stage}</span>
+        <span>{SOURCE_NAME[it.source]}{it.dept ? ` · ${it.dept}` : ""}</span>
+      </div>
+      <a href={it.url} target="_blank" rel="noreferrer" style={{ fontSize:14, fontWeight:700, color:C.ink, lineHeight:1.5, wordBreak:"keep-all", overflowWrap:"anywhere" }}>{it.title}</a>
+      {(it.ai?.summary || it.lead) && <p style={{ fontSize:13, lineHeight:1.7, color:C.sub, margin:"5px 0 0", wordBreak:"keep-all", overflowWrap:"anywhere" }}>{it.ai?.summary || it.lead}</p>}
+      {it.ai?.change && <p style={{ fontSize:13, lineHeight:1.7, margin:"3px 0 0", wordBreak:"keep-all" }}><b>달라진 점</b> {it.ai.change}</p>}
+      {it.ai?.effective && <p style={{ fontSize:13, lineHeight:1.7, margin:"3px 0 0" }}><b>시행 시기</b> {it.ai.effective}</p>}
+      {(it.also || []).map((a) => <a key={a.key} href={a.url} target="_blank" rel="noreferrer" style={{ display:"inline-block", marginTop:5, fontSize:12, color:C.brand }}>{SOURCE_NAME[a.source]} 원문</a>)}
+    </div>
   );
 }
 
