@@ -234,8 +234,11 @@ function RiskMonitor({ d }) {
   );
 }
 
+// 만든 리포트를 기억해, 다른 탭에 다녀와도 다시 기다리지 않게 합니다. (새로고침하면 비워짐)
+let savedReport = null;
+
 function Report({ d }) {
-  const [state, setState] = useState({ loading: false, sections: null, error: null });
+  const [state, setState] = useState({ loading: false, sections: savedReport, error: null });
 
   const generate = () => {
     setState({ loading: true, sections: null, error: null });
@@ -247,7 +250,7 @@ function Report({ d }) {
       .then((r) => r.json())
       .then((res) => {
         if (res.error) setState({ loading: false, sections: null, error: res.error });
-        else setState({ loading: false, sections: res.sections, error: null });
+        else { savedReport = res.sections; setState({ loading: false, sections: res.sections, error: null }); }
       })
       .catch((e) => setState({ loading: false, sections: null, error: String(e) }));
   };
