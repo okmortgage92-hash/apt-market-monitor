@@ -136,6 +136,36 @@ Gemini가 4개 섹션(시장 요약·지역별 동향·리스크 진단·종합 
 
 ---
 
+## 정책 동향 탭 (금융위·금감원·국토부)
+
+매일 아침 세 기관의 보도자료 목록을 읽어 부동산·대출 관련 발표만 모읍니다.
+수집은 Vercel이 아니라 **GitHub Actions**가 하고, 결과를 `public/policy.json`에 저장하면
+Vercel이 자동으로 다시 배포합니다. PC를 켜둘 필요가 없습니다.
+
+| 파일 | 역할 |
+|------|------|
+| `lib/policy.js` | 수집·선별·분류·요약 검증. 맨 위 키워드를 고치면 선별 기준이 바뀝니다 |
+| `scripts/collect.js` | 수집 실행 |
+| `.github/workflows/collect-policy.yml` | 매일 오전 7시 30분(한국시간) 자동 실행 |
+| `public/policy.json` | 수집 결과 (최근 180일 보관) |
+
+### 처음 한 번 설정
+1. 이 폴더의 `lib`, `scripts`, `public`, `.github`, `src`, `README.md`를 GitHub 저장소에 올립니다.
+   업로드 후 `.github/workflows/collect-policy.yml`이 저장소에 있는지 확인하세요.
+2. AI 요약을 쓰려면 저장소 → Settings → Secrets and variables → Actions → **New repository secret**
+   - Name: `GEMINI_API_KEY` / Secret: 발급받은 키
+   - Vercel에 넣은 키와 별도로 GitHub에도 넣어야 합니다. 없으면 요약 없이 보도자료 첫 문장만 표시됩니다.
+3. 저장소 → **Actions** 탭 → '정책 동향 수집' → **Run workflow** 로 한 번 실행해 봅니다.
+
+> ⚠️ GitHub 서버는 해외에 있어 일부 정부 사이트가 접속을 막을 수 있습니다.
+> 첫 실행 기록에서 기관별 건수를 꼭 확인하세요. 실패한 기관은 대시보드에도 표시됩니다.
+
+### 판단 기준
+- 관련도(상·중)와 날짜는 코드가 정합니다. 단계는 기본값이 '발표'이며, 예고 문구가 있으면 '예고'로 표시합니다.
+- AI 요약에 원문에 없는 숫자가 있으면 요약을 버립니다. 단계와 시행 시기는 원문에서 근거 문장이 확인될 때만 씁니다.
+- 국토부는 본문이 첨부파일에만 있어 제목과 부제목으로 분류·요약합니다.
+
+---
 ## 제목·문구 바꾸는 법
 
 화면의 모든 글자는 `src/App.jsx` 안에 있습니다.
