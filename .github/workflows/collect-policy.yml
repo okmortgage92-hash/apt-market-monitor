@@ -1,0 +1,34 @@
+name: 정책 동향 수집
+
+on:
+  schedule:
+    - cron: "30 22 * * *"   # 매일 한국시간 오전 7시 30분 (GitHub 사정으로 늦어질 수 있음)
+  workflow_dispatch:         # Actions 탭의 Run workflow 버튼으로 수동 실행
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect-policy
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 수집
+        run: node scripts/collect.js
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+      - name: 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/policy.json
+          git diff --cached --quiet || git commit -m "정책 동향 자동 수집"
+          git push
