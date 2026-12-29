@@ -1,34 +1,56 @@
 {
- "updatedAt": "2026-12-28T05:06:25.365Z",
+ "updatedAt": "2026-12-29T04:18:07.971Z",
  "sources": [
   {
    "id": "fsc",
    "name": "금융위원회",
    "ok": true,
-   "checked": 28,
+   "checked": 32,
    "detailFailed": 0,
-   "lastOk": "2026-12-28T05:06:25.365Z"
+   "lastOk": "2026-12-29T04:18:07.971Z"
   },
   {
    "id": "fss",
    "name": "금융감독원",
    "ok": true,
-   "checked": 44,
+   "checked": 49,
    "detailFailed": 0,
-   "lastOk": "2026-12-28T05:06:25.365Z"
+   "lastOk": "2026-12-29T04:18:07.971Z"
   },
   {
    "id": "molit",
    "name": "국토교통부",
    "ok": true,
-   "checked": 76,
+   "checked": 78,
    "detailFailed": 0,
-   "lastOk": "2026-12-28T05:06:25.365Z"
+   "lastOk": "2026-12-29T04:18:07.971Z"
   }
  ],
  "aiError": null,
  "rules": "1tcjl3i",
  "items": [
+  {
+   "key": "molit-95092807",
+   "source": "molit",
+   "title": "아파트와 빌라 사이, 새로운 도심주택 대안 찾는다 저층주거지 대안개발을 위한 토론회 개최",
+   "url": "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95092807",
+   "date": "2026-12-29",
+   "dept": "건설",
+   "level": "중",
+   "stage": "발표",
+   "lead": "국가건축정책위원회, 중간주택의 유형으로 ‘도심블록형 기본주택’ 논의"
+  },
+  {
+   "key": "fss-250696",
+   "source": "fss",
+   "title": "부동산 프로젝트 금융(PF) 상황 점검회의 개최",
+   "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250696&menuNo=200218",
+   "date": "2026-12-29",
+   "dept": "감독혁신국/중소금융검사1국",
+   "level": "중",
+   "stage": "발표",
+   "lead": "ㅁ 정상사업장에는 신규자금을 원활히 지원하고, 부실사업장은 신속하게 정리, 재구조화하는 등 주택공급 자금 지원과 부동산PF 연착륙은 원활하게 추진 중"
+  },
   {
    "key": "molit-95092800",
    "source": "molit",
@@ -491,6 +513,11 @@
   }
  ],
  "skipped": [
+  "fsc-88480",
+  "fsc-88479",
+  "fsc-88475",
+  "fsc-88474",
+  "fsc-88471",
   "fsc-88470",
   "fsc-88469",
   "fsc-88466",
@@ -513,7 +540,12 @@
   "fsc-88370",
   "fsc-88369",
   "fsc-88368",
-  "fsc-88365",
+  "fss-250695",
+  "fss-250697",
+  "fss-250694",
+  "fss-250693",
+  "fss-250689",
+  "fss-250680",
   "fss-250657",
   "fss-250654",
   "fss-250649",
@@ -550,8 +582,11 @@
   "fss-250505",
   "fss-250504",
   "fss-250503",
-  "fss-250494",
-  "fss-250493",
+  "molit-95092812",
+  "molit-95092811",
+  "molit-95092810",
+  "molit-95092815",
+  "molit-95092806",
   "molit-95092804",
   "molit-95092803",
   "molit-95092802",
@@ -598,10 +633,6 @@
   "molit-95092740",
   "molit-95092738",
   "molit-95092734",
-  "molit-95092732",
-  "molit-95092731",
-  "molit-95092733",
-  "molit-95092729",
   "molit-95092781",
   "molit-95092771",
   "molit-95092745",
