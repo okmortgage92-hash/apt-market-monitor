@@ -1,21 +1,21 @@
 {
- "updatedAt": "2026-12-30T02:52:40.200Z",
+ "updatedAt": "2026-12-31T02:53:02.927Z",
  "sources": [
   {
    "id": "fsc",
    "name": "금융위원회",
    "ok": true,
-   "checked": 36,
+   "checked": 32,
    "detailFailed": 0,
-   "lastOk": "2026-12-30T02:52:40.200Z"
+   "lastOk": "2026-12-31T02:53:02.927Z"
   },
   {
    "id": "fss",
    "name": "금융감독원",
    "ok": true,
-   "checked": 46,
+   "checked": 39,
    "detailFailed": 0,
-   "lastOk": "2026-12-30T02:52:40.200Z"
+   "lastOk": "2026-12-31T02:53:02.927Z"
   },
   {
    "id": "molit",
@@ -23,12 +23,34 @@
    "ok": true,
    "checked": 82,
    "detailFailed": 0,
-   "lastOk": "2026-12-30T02:52:40.200Z"
+   "lastOk": "2026-12-31T02:53:02.927Z"
   }
  ],
  "aiError": null,
  "rules": "1tcjl3i",
  "items": [
+  {
+   "key": "molit-95092827",
+   "source": "molit",
+   "title": "‘26년 11월 주택통계",
+   "url": "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95092827",
+   "date": "2026-12-31",
+   "dept": "주택토지",
+   "level": "중",
+   "stage": "발표",
+   "lead": ""
+  },
+  {
+   "key": "molit-95092829",
+   "source": "molit",
+   "title": "[설명] 중앙행정기관 이전 공무원 주거 안정을 적극 지원할 계획입니다.",
+   "url": "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95092829",
+   "date": "2026-12-30",
+   "dept": "국토도시",
+   "level": "중",
+   "stage": "설명",
+   "lead": ""
+  },
   {
    "key": "molit-95092821",
    "source": "molit",
@@ -564,6 +586,7 @@
   }
  ],
  "skipped": [
+  "fsc-88497",
   "fsc-88495",
   "fsc-88494",
   "fsc-88485",
@@ -588,10 +611,8 @@
   "fsc-88419",
   "fsc-88411",
   "fsc-88409",
-  "fsc-88385",
-  "fsc-88379",
-  "fsc-88378",
-  "fsc-88375",
+  "fss-250723",
+  "fss-250722",
   "fss-250720",
   "fss-250719",
   "fss-250716",
@@ -624,14 +645,10 @@
   "fss-250550",
   "fss-250548",
   "fss-250542",
-  "fss-250535",
-  "fss-250533",
-  "fss-250532",
-  "fss-250527",
-  "fss-250523",
-  "fss-250522",
-  "fss-250521",
-  "fss-250517",
+  "molit-95092828",
+  "molit-95092826",
+  "molit-95092831",
+  "molit-95092830",
   "molit-95092824",
   "molit-95092823",
   "molit-95092822",
@@ -683,13 +700,10 @@
   "molit-95092756",
   "molit-95092752",
   "molit-95092748",
-  "molit-95092751",
-  "molit-95092747",
-  "molit-95092744",
-  "molit-95092743",
+  "molit-95092832",
+  "molit-95092825",
   "molit-95092816",
   "molit-95092781",
-  "molit-95092771",
-  "molit-95092745"
+  "molit-95092771"
  ]
 }
